@@ -4,7 +4,7 @@ import UIKit
 #endif
 
 /// Ergonomic Car / Bluetooth Driving Mode player view:
-/// - Places collapsible Professional Audio Effects and Professional Music Tuning modules
+/// - Places the collapsible Professional Audio Effects module
 ///   in the center of the screen so the entire player fits on one screen without scrolling.
 /// - Hides full-screen scrolling lyrics (configurable in Settings) to eliminate distraction.
 /// - Provides oversized transport controls, explicit `-`/slider/`+` volume controls, and an
@@ -23,7 +23,6 @@ struct DrivingModePlayerView: View {
     let onCloseNowPlaying: () -> Void
 
     @AppStorage("driving.effectsCollapsed") private var effectsCollapsed = true
-    @AppStorage("driving.tuningCollapsedV2") private var tuningCollapsed = false
 
     @State private var studioSheetTab: AudioStudioTab?
     @State private var showSimilarSongs = false
@@ -54,15 +53,6 @@ struct DrivingModePlayerView: View {
         return studio.allPresets.first(where: { $0.id == studio.selectedPresetID })?.name ?? "自定义音效"
     }
 
-    private var tuningSummary: String {
-        if settings.lowPowerMode { return "省电暂挂" }
-        let pitchText = studio.tuning.semitones == 0
-            ? "原调"
-            : (studio.tuning.semitones > 0 ? "+\(studio.tuning.semitones)半音" : "\(studio.tuning.semitones)半音")
-        let speedText = abs(studio.tuning.speed - 1.0) < 0.01 ? "1.0x" : String(format: "%.2fx", studio.tuning.speed)
-        return "\(pitchText) · \(speedText)"
-    }
-
     private var totalQueueCount: Int {
         player.upcomingTracks.count + (player.hasCurrentTrack ? 1 : 0)
     }
@@ -80,7 +70,6 @@ struct DrivingModePlayerView: View {
                 transportRow
                 quickActionsRow
                 centeredEffectsModule
-                centeredTuningModule
             }
             .padding(.horizontal, 18)
             .padding(.top, topSafePadding)
@@ -96,8 +85,8 @@ struct DrivingModePlayerView: View {
         .onChange(of: settings.lowPowerMode) { _ in
             applyKeepAwake(true)
         }
-        .sheet(item: $studioSheetTab) { tab in
-            AudioStudioSheet(initialTab: tab)
+        .sheet(item: $studioSheetTab) { _ in
+            AudioStudioSheet()
                 .environmentObject(player)
                 .preferredColorScheme(.dark)
         }
@@ -489,257 +478,10 @@ struct DrivingModePlayerView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 0.75))
     }
 
-    // MARK: - Center Module 2: Collapsible Professional Music Tuning
-
-    private var centeredTuningModule: some View {
-        VStack(alignment: .leading, spacing: tuningCollapsed ? 0 : 12) {
-            HStack(spacing: 8) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        tuningCollapsed.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "tuningfork")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(!studio.tuning.isDefault && !settings.lowPowerMode ? Theme.accent : .white)
-                        Text("专业音乐调节")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                        Text(tuningSummary)
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(!studio.tuning.isDefault && !settings.lowPowerMode ? .white : .white.opacity(0.75))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                !studio.tuning.isDefault && !settings.lowPowerMode ? Theme.accent.opacity(0.75) : Color.white.opacity(0.12),
-                                in: Capsule()
-                            )
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Image(systemName: tuningCollapsed ? "chevron.down" : "chevron.up")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white.opacity(0.75))
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if !studio.tuning.isDefault {
-                    Button("还原") {
-                        studio.resetTuningToDefault()
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.18), in: Capsule())
-                    .buttonStyle(.plain)
-                }
-            }
-
-            if !tuningCollapsed {
-                if settings.lowPowerMode {
-                    powerSaverBypassNotice
-                }
-
-                // 1. BPM & Musical Key Info + 1-Tap Reset
-                HStack(spacing: 8) {
-                    if studio.isAnalyzingTheory {
-                        ProgressView().controlSize(.mini).tint(.white)
-                        Text("正在识别 BPM 与调性…")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.72))
-                    } else if let info = studio.currentTrackTheory {
-                        Label(info.formattedBPM, systemImage: "metronome")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-                        if let key = info.keyName {
-                            Label(key, systemImage: "music.note")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                    } else {
-                        Text("缓存后自动识别曲目 BPM 与调性")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.65))
-                    }
-                    Spacer(minLength: 4)
-                    Button("一键恢复默认") {
-                        studio.resetTuningToDefault()
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(.white.opacity(0.14), in: Capsule())
-                    .buttonStyle(.plain)
-                    .disabled(studio.tuning.isDefault)
-                }
-
-                // 2. Draggable Semitone Pitch Shift (Preserves Speed)
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("升降调（变调不变速）")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Text("滑动或点按调节半音调高，保持原曲速度")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.65))
-                        }
-                        Spacer()
-                        Text(studio.tuning.pitchSummary)
-                            .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundStyle(studio.tuning.semitones != 0 ? Theme.accent : .white.opacity(0.85))
-                    }
-
-                    HStack(spacing: 10) {
-                        drivingStepButton(icon: "minus") {
-                            ensureTuningActive()
-                            studio.tuning.semitones = max(-12, studio.tuning.semitones - 1)
-                        }
-                        Slider(
-                            value: Binding(
-                                get: { Double(studio.tuning.semitones) },
-                                set: { val in
-                                    let rounded = Int(val.rounded())
-                                    if rounded != studio.tuning.semitones {
-                                        ensureTuningActive()
-                                        studio.tuning.semitones = rounded
-                                    }
-                                }
-                            ),
-                            in: -12...12,
-                            step: 1
-                        )
-                        .tint(Theme.accent)
-
-                        drivingStepButton(icon: "plus") {
-                            ensureTuningActive()
-                            studio.tuning.semitones = min(12, studio.tuning.semitones + 1)
-                        }
-                    }
-
-                    HStack(spacing: 7) {
-                        drivingTuningChip("原调 0", highlighted: studio.tuning.semitones == 0) {
-                            studio.tuning.semitones = 0
-                            studio.tuning.cents = 0
-                        }
-                        drivingTuningChip("降 2 键", highlighted: studio.tuning.semitones == -2) {
-                            studio.tuning.semitones = -2
-                        }
-                        drivingTuningChip("升 2 键", highlighted: studio.tuning.semitones == 2) {
-                            studio.tuning.semitones = 2
-                        }
-                    }
-
-                    // Stepless varispeed compensation quick presets for zero-artifact pitch shift while driving
-                    VStack(alignment: .leading, spacing: 6) {
-                        let compPct = Int((studio.tuning.clampedPitchSpeedCompensation * 100).rounded())
-                        HStack {
-                            Text("变速无极补偿（降调去电音）")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.75))
-                            Spacer()
-                            Text(compPct == 0 ? "0% 原速" : String(format: "%d%% · %.2fx", compPct, studio.tuning.varispeedRate))
-                                .font(.caption2.weight(.bold).monospacedDigit())
-                                .foregroundStyle(compPct > 0 ? Theme.accent : .white.opacity(0.7))
-                        }
-                        Slider(value: $studio.tuning.pitchSpeedCompensation, in: 0...1)
-                            .tint(Theme.accent)
-                        HStack(spacing: 7) {
-                            drivingTuningChip("0% 原速", highlighted: studio.tuning.clampedPitchSpeedCompensation < 0.02) {
-                                studio.tuning.pitchSpeedCompensation = 0.0
-                            }
-                            drivingTuningChip("50% 补偿", highlighted: abs(studio.tuning.clampedPitchSpeedCompensation - 0.5) < 0.05) {
-                                studio.tuning.pitchSpeedCompensation = 0.5
-                            }
-                            drivingTuningChip("100% 无损", highlighted: studio.tuning.clampedPitchSpeedCompensation > 0.98) {
-                                studio.tuning.pitchSpeedCompensation = 1.0
-                            }
-                        }
-                    }
-                }
-                .padding(11)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-
-                // 3. Playback Speed Quick Rate Buttons Only (Preserves Pitch)
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Text("播放速度（独立变速）")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                        Spacer()
-                        Text(String(format: "%.2fx", studio.tuning.effectivePlaybackRate))
-                            .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundStyle(abs(studio.tuning.effectivePlaybackRate - 1.0) >= 0.01 ? Theme.accent : .white.opacity(0.75))
-                    }
-
-                    HStack(spacing: 6) {
-                        ForEach([
-                            (label: "0.75x", rate: 0.75),
-                            (label: "0.85x", rate: 0.85),
-                            (label: "1.0x", rate: 1.0),
-                            (label: "1.15x", rate: 1.15),
-                            (label: "1.25x", rate: 1.25),
-                            (label: "1.5x", rate: 1.5),
-                        ], id: \.label) { item in
-                            drivingTuningChip(
-                                item.label,
-                                highlighted: abs(studio.tuning.speed - item.rate) < 0.01
-                            ) {
-                                studio.tuning.speed = item.rate
-                            }
-                        }
-                    }
-
-                    if let detectedBPM = studio.currentTrackTheory?.bpm, detectedBPM > 20 {
-                        let currentBPM = detectedBPM * Double(studio.tuning.effectivePlaybackRate)
-                        Text("当前实时节奏：约 \(Int(currentBPM.rounded())) BPM")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                }
-                .padding(11)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-
-                // 4. Per-Track Memory & Detailed Studio Shortcut
-                HStack(spacing: 8) {
-                    Toggle(isOn: $studio.rememberPerTrackTuning) {
-                        Text("单曲记忆升降调与速度")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                    .tint(Theme.accent)
-
-                    Button {
-                        studioSheetTab = .tuning
-                    } label: {
-                        Text("更多调音")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .frame(height: 30)
-                            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 0.75))
-    }
-
     private var powerSaverBypassNotice: some View {
         Button {
             settings.lowPowerMode = false
-            ToastCenter.shared.show("已关闭轻量省电模式，音效与调节已恢复")
+            ToastCenter.shared.show("已关闭轻量省电模式，音效已恢复")
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "leaf.fill")
@@ -753,35 +495,6 @@ struct DrivingModePlayerView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(Color.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func ensureTuningActive() {
-        if settings.lowPowerMode { settings.lowPowerMode = false }
-    }
-
-    private func drivingTuningChip(_ title: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption2.weight(.semibold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .frame(height: 32)
-                .background(highlighted ? Theme.accent : .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func drivingStepButton(icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 34)
-                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
     }
