@@ -38,7 +38,6 @@ struct SettingsView: View {
     @StateObject private var studioPresentation = StudioSettingsPresentation()
     @EnvironmentObject private var settings: SettingsManager
     @ObservedObject private var studio = AudioStudioManager.shared
-    @ObservedObject private var stemModels = StemModelManager.shared
     @ObservedObject private var mergedStore = MergedCollectionStore.shared
     @ObservedObject private var localPlaylists = LocalPlaylistStore.shared
     #if os(iOS)
@@ -157,8 +156,8 @@ struct SettingsView: View {
 
         Section("播放、音效与歌单") {
             AutoMixSettingsLink()
-            SettingsPageLink(page: .audioStudio, title: "专业音效、AI 分轨与 K 歌", systemImage: "slider.vertical.3") {
-                Text(settings.lowPowerMode ? "省电暂挂" : (studio.fxEnabled ? "已开启" : (stemModels.aiStemsEnabled ? "AI 分轨就绪" : "原声直通")))
+            SettingsPageLink(page: .audioStudio, title: "专业音效", systemImage: "slider.vertical.3") {
+                Text(settings.lowPowerMode ? "省电暂挂" : (studio.fxEnabled ? "已开启" : "原声直通"))
             }
             SettingsPageLink(page: .mergedAndChorus, title: "本地歌单、融合与聚合漫游", systemImage: "music.note.list") {
                 Text(playlistAndChorusSummary)
@@ -716,7 +715,7 @@ private struct AudioStudioSettingsPage: View {
             AudioStudioSettingsSection(presentation: presentation)
         }
         .modifier(StudioSettingsPresenter(presentation: presentation))
-        .settingsPageTitle("专业音效、AI 分轨与 K 歌")
+        .settingsPageTitle("专业音效")
     }
 }
 
