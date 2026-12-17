@@ -928,7 +928,6 @@ public struct IOSMainWindow: View {
             }
             .loginSheet(isPresented: $showLogin)
             .modifier(PlayerChromeGate { QuickHubSheetModifier(enabled: !$0, player: player) })
-            .modifier(CarPlayDynamicLyricsPromptModifier(player: player))
             .background(TwoFingerLongPressHost {
                 StudioQuickHubController.shared.open()
             })
@@ -1616,36 +1615,6 @@ private struct QuickHubSheetModifier: ViewModifier {
             StudioQuickHubSheet()
                 .environmentObject(player)
         }
-    }
-}
-
-/// Prompts once on iPhone when Apple CarPlay connects so the user can turn on
-/// full-screen Folia dynamic lyrics with a single tap (controlled by Settings).
-private struct CarPlayDynamicLyricsPromptModifier: ViewModifier {
-    let player: PlayerService
-    @ObservedObject private var settings = SettingsManager.shared
-    @State private var showPrompt = false
-
-    func body(content: Content) -> some View {
-        content
-            .onReceive(NotificationCenter.default.publisher(for: .codaCarPlayDidConnect)) { _ in
-                guard settings.carPlayDynamicLyricsPromptEnabled,
-                      !settings.foliaKineticLyricsEnabled else { return }
-                showPrompt = true
-            }
-            .alert("已连接 Apple CarPlay", isPresented: $showPrompt) {
-                Button("立即开启") {
-                    settings.foliaKineticLyricsEnabled = true
-                    player.showNowPlaying = true
-                    ToastCenter.shared.show("已开启全屏 Folia 动态歌词舞台")
-                }
-                Button("不再提醒", role: .destructive) {
-                    settings.carPlayDynamicLyricsPromptEnabled = false
-                }
-                Button("暂不", role: .cancel) {}
-            } message: {
-                Text("是否在手机端一键开启全屏 Folia 动态歌词舞台？车机屏幕将继续遵循苹果 CarPlay 规范展示标准播控与同步歌词。")
-            }
     }
 }
 
