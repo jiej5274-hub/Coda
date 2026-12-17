@@ -252,7 +252,7 @@ struct NowPlayingView: View {
                             .environmentObject(player)
                     }
                 case .audioStudio:
-                    AudioStudioSheet(initialTab: .effects)
+                    AudioStudioSheet()
                         .environmentObject(player)
                         .preferredColorScheme(.dark)
                 case .karaoke(let track):
@@ -1415,47 +1415,6 @@ struct NowPlayingView: View {
             }
             .disabled(player.currentTrack == nil)
 
-        case .playbackSpeed:
-            let speedChanged = abs(audioStudio.tuning.speed - 1.0) > 0.01
-            Menu {
-                ForEach([0.75, 0.85, 1.0, 1.1, 1.25, 1.5], id: \.self) { rate in
-                    Button {
-                        audioStudio.tuning.speed = rate
-                        let label = rate == 1.0 ? "1.0x 原速" : String(format: "%.2gx", rate)
-                        ToastCenter.shared.show("播放速度已调整为 \(label)")
-                    } label: {
-                        HStack {
-                            Text(rate == 1.0 ? "1.0x 原速" : String(format: "%.2gx", rate))
-                            if abs(audioStudio.tuning.speed - rate) < 0.015 {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "gauge.with.dots.needle.67percent")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(speedChanged ? Theme.accent : .white.opacity(0.65))
-                    .frame(width: 44, height: 44)
-                    .background {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(.white.opacity(speedChanged ? 0.16 : 0))
-                            .padding(3)
-                    }
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("倍速调节")
-
-        case .abLoop:
-            let hasA = audioStudio.tuning.abLoopStart != nil
-            let looping = audioStudio.tuning.abLoopEnabled
-            iPadPanelButton(looping ? "repeat.1.circle.fill" : "repeat.1.circle",
-                            label: "A-B 片段循环",
-                            selected: hasA || looping) {
-                cycleABLoop()
-            }
-            .disabled(player.currentTrack == nil)
-
         case .download:
             let track = player.currentTrack
             let isDown = track.map { downloads.isDownloaded(trackID: $0.id) } ?? false
@@ -1480,25 +1439,6 @@ struct NowPlayingView: View {
                 togglePlaylistPanel()
             }
             .disabled(player.currentTrack == nil)
-        }
-    }
-
-    private func cycleABLoop() {
-        let now = player.livePlaybackTime
-        if audioStudio.tuning.abLoopEnabled {
-            audioStudio.clearABLoop()
-            ToastCenter.shared.show("已关闭 A-B 片段循环")
-        } else if let start = audioStudio.tuning.abLoopStart {
-            if now > start + 0.5 {
-                audioStudio.setABEnd(now)
-                ToastCenter.shared.show("已开启 A-B 循环（\(Formatters.duration(start)) – \(Formatters.duration(now))）")
-            } else {
-                audioStudio.clearABLoop()
-                ToastCenter.shared.show("B 点需晚于 A 点，已重置 A-B 循环")
-            }
-        } else {
-            audioStudio.setABStart(now)
-            ToastCenter.shared.show("已设 A 点 \(Formatters.duration(now))，再次点击设置 B 点开始循环")
         }
     }
 
@@ -2122,8 +2062,8 @@ struct NowPlayingTrackMoreMenu: View {
 
     var body: some View {
         menu
-            .sheet(item: $studioSheetTab) { tab in
-                AudioStudioSheet(initialTab: tab)
+            .sheet(item: $studioSheetTab) { _ in
+                AudioStudioSheet()
                     .environmentObject(player)
                     .preferredColorScheme(.dark)
             }
@@ -2328,12 +2268,6 @@ struct NowPlayingTrackMoreMenu: View {
                         dismissMoreSheetAndRun { studioSheetTab = .effects }
                     } label: {
                         Label("专业音效与均衡器", systemImage: "slider.vertical.3")
-                    }
-
-                    Button {
-                        dismissMoreSheetAndRun { studioSheetTab = .tuning }
-                    } label: {
-                        Label("专业音乐调节（升降调 / 变速）", systemImage: "tuningfork")
                     }
 
                     Button {
@@ -2605,14 +2539,6 @@ struct NowPlayingTrackMoreMenu: View {
             studioSheetTab = .effects
         } label: {
             Label("专业音效与均衡器", systemImage: "slider.vertical.3")
-        }
-        Button {
-            #if os(macOS)
-            showsMorePopover = false
-            #endif
-            studioSheetTab = .tuning
-        } label: {
-            Label("专业音乐调节（升降调 / 变速）", systemImage: "tuningfork")
         }
         Button {
             #if os(macOS)
