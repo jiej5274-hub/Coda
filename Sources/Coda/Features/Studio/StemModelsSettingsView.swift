@@ -7,8 +7,6 @@ import UniformTypeIdentifiers
 final class StudioSettingsPresentation: ObservableObject {
     enum Sheet: String, Identifiable {
         case audioStudio
-        case modelManager
-        case recordings
         case listeningStats
         case customSleepTimer
         case runLog
@@ -31,31 +29,6 @@ struct StudioSettingsPresenter: ViewModifier {
                 case .audioStudio:
                     AudioStudioSheet()
                         .environmentObject(player)
-                case .modelManager:
-                    NavigationStack {
-                        StemModelsManagementPage()
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("完成") { presentation.activeSheet = nil }
-                                }
-                            }
-                    }
-                    #if os(macOS)
-                    .frame(minWidth: 520, minHeight: 460)
-                    #endif
-                case .recordings:
-                    NavigationStack {
-                        KaraokeRecordingsListView()
-                            .environmentObject(player)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("完成") { presentation.activeSheet = nil }
-                                }
-                            }
-                    }
-                    #if os(macOS)
-                    .frame(minWidth: 520, minHeight: 460)
-                    #endif
                 case .listeningStats:
                     NavigationStack {
                         ListeningReportView(showsDoneButton: true)
@@ -93,7 +66,7 @@ struct PerformancePowerSettingsSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("轻量省电模式（降发热 / 降耗电）", systemImage: settings.lowPowerMode ? "leaf.fill" : "leaf")
                         .foregroundStyle(settings.lowPowerMode ? .green : .primary)
-                    Text("开启后自动关闭 5 大耗电项：① 动态流体封面渲染（改静态渐变） ② 逐字歌词高频动画与行模糊 ③ 后台预下载缓存 ④ 实时音效/调音 DSP（切硬件直通） ⑤ 播放页与车载常亮。关闭后恢复原配置。")
+                    Text("开启后自动关闭 5 大耗电项：① 动态流体封面渲染（改静态渐变） ② 逐字歌词高频动画与行模糊 ③ 后台预下载缓存 ④ 实时音效 DSP（切硬件直通） ⑤ 播放页与车载常亮。关闭后恢复原配置。")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -160,22 +133,19 @@ struct PerformancePowerSettingsSection: View {
     }
 }
 
-/// Settings section + standalone management page for optional local CoreML AI
-/// stem separation models, Audio Studio quick access, and Karaoke recordings.
+/// Settings section for Audio Studio quick access.
 struct AudioStudioSettingsSection: View {
     @ObservedObject var presentation: StudioSettingsPresentation
     @ObservedObject private var studio = AudioStudioManager.shared
-    @ObservedObject private var stemModels = StemModelManager.shared
-    @ObservedObject private var recordings = KaraokeRecordingStore.shared
     @EnvironmentObject private var settings: SettingsManager
 
     var body: some View {
-        Section("专业音效、AI 分轨与 K 歌") {
+        Section("专业音效") {
             Button {
                 presentation.activeSheet = .audioStudio
             } label: {
                 HStack {
-                    Label("音效均衡器与专业调节", systemImage: "slider.horizontal.3")
+                    Label("音效均衡器", systemImage: "slider.horizontal.3")
                     Spacer()
                     Text(settings.lowPowerMode ? "省电暂挂" : (studio.fxEnabled ? "已开启" : "原声直通"))
                         .font(Theme.Typography.caption)
@@ -187,37 +157,6 @@ struct AudioStudioSettingsSection: View {
             }
             .buttonStyle(.plain)
 
-            Button {
-                presentation.activeSheet = .modelManager
-            } label: {
-                HStack {
-                    Label("本地 AI 分轨模型（可选）", systemImage: "cpu")
-                    Spacer()
-                    Text(stemModels.activeInstalledModel != nil ? "已就绪" : "未下载")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(stemModels.activeInstalledModel != nil ? .green : .secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                presentation.activeSheet = .recordings
-            } label: {
-                HStack {
-                    Label("K 歌录音作品管理", systemImage: "mic.fill")
-                    Spacer()
-                    Text("\(recordings.recordings.count) 首")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .buttonStyle(.plain)
         }
     }
 }
@@ -576,198 +515,6 @@ struct PlaybackConvenienceSettingsSection: View {
             return "倒计时中"
         case .endOfCurrentTrack:
             return "本曲播完停止"
-        }
-    }
-}
-
-struct StemModelsManagementPage: View {
-    @ObservedObject private var manager = StemModelManager.shared
-    @State private var showFileImporter = false
-    @State private var importError: String?
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: $manager.aiStemsEnabled) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("启用本地 AI 伴奏与分轨")
-                        Text("关闭时不会加载任何模型，零内存与后台耗电；你仍可随时免费使用「在线伴奏搜索」。")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .tint(Theme.accent)
-            }
-
-            Section("开源 CoreML 分轨模型") {
-                ForEach(manager.allModels) { model in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(model.name)
-                                        .font(Theme.Typography.cardTitle)
-                                    Text(model.formattedSize)
-                                        .font(Theme.Typography.badge)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.primary.opacity(0.08), in: Capsule())
-                                }
-                                Text("\(model.version) · \(model.license)")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                                Text("适用设备：\(model.deviceGuidance)")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(model.performanceNote)
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                                Text("支持音轨：\(model.stemNames.joined(separator: " / "))")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-
-                        modelActionBar(for: model)
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Button {
-                    showFileImporter = true
-                } label: {
-                    Label("导入本地 CoreML 模型（.mlpackage / .mlmodelc）", systemImage: "square.and.arrow.down")
-                }
-
-                if let importError {
-                    Text(importError)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-
-            Section("分轨缓存管理") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("已缓存的伴奏与分轨音频")
-                        Text("同一首歌分轨后自动复用，无需重复计算")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(ByteCountFormatter.string(fromByteCount: manager.stemCacheBytes, countStyle: .file))
-                        .font(Theme.Typography.secondary.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-
-                Button(role: .destructive) {
-                    manager.clearStemCache()
-                } label: {
-                    Label("清空分轨缓存", systemImage: "trash")
-                }
-                .disabled(manager.stemCacheBytes == 0)
-            }
-        }
-        .navigationTitle("本地 AI 分轨模型")
-        .onAppear { manager.refreshStates() }
-        .fileImporter(
-            isPresented: $showFileImporter,
-            allowedContentTypes: [.folder, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                Task {
-                    do {
-                        _ = try await manager.importLocalModel(from: url)
-                        importError = nil
-                    } catch {
-                        importError = error.localizedDescription
-                    }
-                }
-            case .failure(let error):
-                importError = error.localizedDescription
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func modelActionBar(for model: StemModelDescriptor) -> some View {
-        let state = manager.states[model.id] ?? .notInstalled
-        switch state {
-        case .notInstalled:
-            HStack {
-                Text("来源：\(model.sourceLabel)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                Spacer()
-                Button("下载模型") {
-                    manager.startDownload(for: model)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.small)
-            }
-
-        case .downloading(let progress, let downloaded, let total):
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("正在下载 \(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file))")
-                        .font(Theme.Typography.caption.monospacedDigit())
-                    Spacer()
-                    Button("取消") {
-                        manager.cancelDownload(for: model.id)
-                    }
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.accent)
-                    .buttonStyle(.plain)
-                }
-                ProgressView(value: progress)
-                    .tint(Theme.accent)
-            }
-
-        case .compiling:
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("正在为本机芯片编译优化 CoreML 模型…")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-        case .installed:
-            HStack {
-                Label(manager.selectedModelID == model.id ? "当前使用 · 可离线分轨" : "已下载 · 可离线分轨",
-                      systemImage: "checkmark.circle.fill")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(.green)
-                Spacer()
-                if manager.selectedModelID != model.id {
-                    Button("设为默认") {
-                        manager.selectedModelID = model.id
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-                Button("删除模型", role: .destructive) {
-                    manager.deleteModel(model.id)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-
-        case .failed(let message):
-            VStack(alignment: .leading, spacing: 6) {
-                Text(message)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(.orange)
-                Button("重新下载") {
-                    manager.startDownload(for: model)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
         }
     }
 }
