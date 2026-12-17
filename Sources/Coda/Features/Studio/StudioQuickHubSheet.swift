@@ -119,8 +119,6 @@ struct StudioQuickHubSheet: View {
 
     private enum ModalDestination: String, Identifiable {
         case effects
-        case accompaniment
-        case karaoke
         case recognition
         case stats
         case sleepTimer
@@ -290,13 +288,6 @@ struct StudioQuickHubSheet: View {
                                 ToastCenter.shared.show("请先播放一首歌曲后再打开音源优选")
                             }
                         }
-                        quickTile("进入 K 歌房", subtitle: "伴奏 / 录音 / 混音", icon: "mic.fill", tint: .pink) {
-                            if player.currentTrack != nil {
-                                activeModal = .karaoke
-                            } else {
-                                ToastCenter.shared.show("请先播放一首歌曲")
-                            }
-                        }
                         quickTile("听歌识曲", subtitle: "全平台双引擎", icon: "waveform.badge.magnifyingglass", tint: .cyan) {
                             activeModal = .recognition
                         }
@@ -373,12 +364,6 @@ struct StudioQuickHubSheet: View {
             switch dest {
             case .effects:
                 AudioStudioSheet().environmentObject(player)
-            case .accompaniment:
-                AudioStudioSheet(initialTab: .accompaniment).environmentObject(player)
-            case .karaoke:
-                if let track = player.currentTrack {
-                    KaraokeStudioView(track: track).environmentObject(player)
-                }
             case .recognition:
                 SongRecognitionSheet().environmentObject(player)
             case .stats:
