@@ -461,8 +461,6 @@ final class SettingsManager: ObservableObject {
         static let compactFeaturedCards = "settings.compactFeaturedCards"
         static let featuredCardOrder = "settings.featuredCardOrder"
         static let reportPosterAuthorName = "settings.reportPosterAuthorName"
-        static let lyricShareCustomSignature = "settings.lyricShareCustomSignature"
-        static let lyricShareShowBrandBadge = "settings.lyricShareShowBrandBadge"
         static let directLikeToTrackPlatform = "settings.directLikeToTrackPlatform"
         static let lowPowerMode = "settings.lowPowerMode"
         static let collapsedLibraryProviders = "settings.collapsedLibraryProviders"
@@ -1262,20 +1260,6 @@ final class SettingsManager: ObservableObject {
         return trimmed.isEmpty ? AppAboutInfo.customAccountHandle : trimmed
     }
 
-    /// Editable custom author/signature text on exported Lyrics Share Cards (defaults to `91vrvd`).
-    @Published var lyricShareCustomSignature: String {
-        didSet {
-            UserDefaults.standard.set(lyricShareCustomSignature, forKey: Keys.lyricShareCustomSignature)
-        }
-    }
-
-    /// Pinned non-editable author watermark on Lyrics Share Cards (`GitHub:91vrvd`).
-    var lyricShareShowBrandBadge: Bool { true }
-
-    var effectiveLyricShareSignature: String {
-        lyricShareCustomSignature.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     /// When enabled, clicking the heart/star button directly likes/unlikes the song on its
     /// own source platform (e.g. NetEase song → NetEase Liked, QQ song → QQ Liked).
     @Published var directLikeToTrackPlatform: Bool {
@@ -1636,9 +1620,6 @@ final class SettingsManager: ObservableObject {
         featuredCardOrder = defaults.stringArray(forKey: Keys.featuredCardOrder) ?? []
         let storedAuthor = defaults.string(forKey: Keys.reportPosterAuthorName)?.trimmingCharacters(in: .whitespacesAndNewlines)
         reportPosterAuthorName = (storedAuthor?.isEmpty == false) ? storedAuthor! : AppAboutInfo.customAccountHandle
-        let storedShareSig = defaults.string(forKey: Keys.lyricShareCustomSignature)
-        lyricShareCustomSignature = storedShareSig ?? AppAboutInfo.customAccountHandle
-        defaults.set(true, forKey: Keys.lyricShareShowBrandBadge)
         directLikeToTrackPlatform = defaults.object(forKey: Keys.directLikeToTrackPlatform) as? Bool ?? true
         lowPowerMode = defaults.object(forKey: Keys.lowPowerMode) as? Bool ?? false
         collapsedLibraryProviders = Set(defaults.stringArray(forKey: Keys.collapsedLibraryProviders) ?? [])
