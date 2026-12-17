@@ -847,7 +847,7 @@ final class PlayerService: ObservableObject {
             return
         }
         scrobbleStartIfNeeded()
-        NowPlayingManager.shared.updateElapsed(progress, rate: Double(AudioStudioManager.shared.tuning.effectivePlaybackRate))
+        NowPlayingManager.shared.updateElapsed(progress, rate: Double(engine.rate))
     }
 
     private func scheduleHeadphoneAutoResume(delayMilliseconds: Int, reason: String) {
@@ -1934,10 +1934,6 @@ final class PlayerService: ObservableObject {
             lastPlaybackClockAnchor = nil
         }
         samplePlaybackReporting(position: seconds, advancing: activelyAdvancing)
-        if isPlaying, let loopTarget = AudioStudioManager.shared.abLoopJumpTarget(for: seconds) {
-            seek(to: loopTarget)
-            return
-        }
         updateLyricsCursor(at: seconds)
         if let actualDuration = engine.playbackDuration(referenceDuration: currentTrack?.duration ?? duration), abs(actualDuration - duration) > 0.1 {
             duration = actualDuration
@@ -2299,7 +2295,6 @@ final class PlayerService: ObservableObject {
 
         let localURL = localLease?.url
         ChorusLocatorService.shared.onTrackWillStart(track: track)
-        AudioStudioManager.shared.handleTrackChanged(trackKey: "\(track.provider.rawValue):\(track.id)", localFileURL: localURL)
         Task { await AccompanimentCoordinator.shared.handleTrackChanged(track) }
         NowPlayingManager.shared.updateMetadata(for: track, duration: track.duration)
         persistState()
