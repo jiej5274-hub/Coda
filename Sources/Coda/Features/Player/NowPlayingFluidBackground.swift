@@ -612,6 +612,11 @@ final class FluidBackgroundNativeView: PlatformView {
         NotificationCenter.default.addObserver(self, selector: #selector(rotationDidEnd),
             name: CoverRotation.didEnd, object: nil)
         #endif
+        // v11 port (from local enhanced v11): re-evaluate the frame link when Low
+        // Power Mode turns on/off (see updateLink); turning it off restores frame
+        // rendering without waiting for a track change.
+        NotificationCenter.default.addObserver(self, selector: #selector(powerStateDidChange),
+            name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
         target.view = self
         initialization = Task { [weak self] in
             let renderer = await ArtworkFlowRenderer.prepared()
@@ -662,6 +667,14 @@ final class FluidBackgroundNativeView: PlatformView {
 
     @objc private func rotationDidEnd() { layoutSurface() }
     #endif
+
+    // v11 port (from local enhanced v11): rebuild or stop frame rendering when
+    // Low Power Mode changes.
+    @objc private func powerStateDidChange() {
+        lastTime = nil
+        updateLink()
+        drawFrame()
+    }
 
     func update(artwork: PlatformImage?, artworkKey: String? = nil, colors: ArtworkColors, running: Bool,
                 dark: Bool, increasedContrast: Bool, reduceMotion: Bool) {
@@ -749,6 +762,17 @@ final class FluidBackgroundNativeView: PlatformView {
             return
         }
         #endif
+        // v11 port (from local enhanced v11): in Low Power Mode don't start
+        // frame-by-frame Metal rendering, leave only the static frame
+        // (previously Low Power Mode only shrank the drawable to 640 while
+        // still redrawing at 30fps). Turning Low Power Mode off rebuilds the
+        // link via powerStateDidChange / the next update().
+        guard !ProcessInfo.processInfo.isLowPowerModeEnabled else {
+            link?.invalidate()
+            link = nil
+            lastTime = nil
+            return
+        }
         guard window != nil, surface != nil, current != nil,
               running || needsFrame || previous != nil || abs(dark - targetDark) > 0.001
                 || (!reducedMotion && !motion.isAtRest) else {
