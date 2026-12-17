@@ -3,11 +3,10 @@ import Foundation
 import os
 
 /// Central coordinator for Professional Audio Effects (EQ / Spatial / Reverb /
-/// Device Optimization / Dynamics) and Pro Playback Tuning (Semitone / Cents /
-/// Speed / Formant / Balance / Width / AB Loop / BPM & Key / Per-Track Memory).
+/// Device Optimization / Dynamics).
 ///
-/// Designed for zero overhead at rest: when effects are disabled and tuning is
-/// at default unity, every DSP unit is bypassed.
+/// Designed for zero overhead at rest: when effects are disabled, every DSP
+/// unit is bypassed.
 @MainActor
 final class AudioStudioManager: ObservableObject {
     static let shared = AudioStudioManager()
@@ -30,9 +29,6 @@ final class AudioStudioManager: ObservableObject {
         var deviceProfile: DeviceOptimizationProfile = .none
         var antiClippingEnabled: Bool = true
         var customPresets: [AudioEffectPreset] = []
-        var rememberPerTrackTuning: Bool = true
-        var trackTunings: [String: ProTuningSettings] = [:]
-        var customTuningPresets: [ProTuningPreset] = []
 
         init(
             fxEnabled: Bool = false,
@@ -51,10 +47,7 @@ final class AudioStudioManager: ObservableObject {
             dynamicsMode: DynamicsMode = .off,
             deviceProfile: DeviceOptimizationProfile = .none,
             antiClippingEnabled: Bool = true,
-            customPresets: [AudioEffectPreset] = [],
-            rememberPerTrackTuning: Bool = true,
-            trackTunings: [String: ProTuningSettings] = [:],
-            customTuningPresets: [ProTuningPreset] = []
+            customPresets: [AudioEffectPreset] = []
         ) {
             self.fxEnabled = fxEnabled
             self.selectedPresetID = selectedPresetID
@@ -73,9 +66,6 @@ final class AudioStudioManager: ObservableObject {
             self.deviceProfile = deviceProfile
             self.antiClippingEnabled = antiClippingEnabled
             self.customPresets = customPresets
-            self.rememberPerTrackTuning = rememberPerTrackTuning
-            self.trackTunings = trackTunings
-            self.customTuningPresets = customTuningPresets
         }
 
         init(from decoder: Decoder) throws {
@@ -97,9 +87,6 @@ final class AudioStudioManager: ObservableObject {
             deviceProfile = try c.decodeIfPresent(DeviceOptimizationProfile.self, forKey: .deviceProfile) ?? .none
             antiClippingEnabled = try c.decodeIfPresent(Bool.self, forKey: .antiClippingEnabled) ?? true
             customPresets = try c.decodeIfPresent([AudioEffectPreset].self, forKey: .customPresets) ?? []
-            rememberPerTrackTuning = try c.decodeIfPresent(Bool.self, forKey: .rememberPerTrackTuning) ?? true
-            trackTunings = try c.decodeIfPresent([String: ProTuningSettings].self, forKey: .trackTunings) ?? [:]
-            customTuningPresets = try c.decodeIfPresent([ProTuningPreset].self, forKey: .customTuningPresets) ?? []
         }
     }
 
@@ -125,31 +112,7 @@ final class AudioStudioManager: ObservableObject {
     @Published var antiClippingEnabled: Bool = true { didSet { persistAndBroadcast() } }
     @Published private(set) var customPresets: [AudioEffectPreset] = []
 
-    // MARK: - Published Pro Tuning State
-
-    @Published var tuning: ProTuningSettings = .default {
-        didSet {
-            guard !isBatchUpdating else { return }
-            if rememberPerTrackTuning, let key = activeTrackKey {
-                if tuning.isDefault {
-                    trackTunings.removeValue(forKey: key)
-                } else {
-                    trackTunings[key] = tuning
-                }
-            }
-            persistAndBroadcast()
-        }
-    }
-    @Published var rememberPerTrackTuning: Bool = true { didSet { persistState() } }
-    @Published private(set) var customTuningPresets: [ProTuningPreset] = []
-    @Published private(set) var currentTrackTheory: TrackTheoryInfo?
-    @Published private(set) var isAnalyzingTheory: Bool = false
-
-    private var trackTunings: [String: ProTuningSettings] = [:]
-    private var theoryCache: [String: TrackTheoryInfo] = [:]
-    private var activeTrackKey: String?
     private var isBatchUpdating = false
-    private var analysisTask: Task<Void, Never>?
     private let fileURL: URL
 
     /// Live render-configuration sink wired by `PlayerService` (macOS & iOS).
@@ -160,7 +123,7 @@ final class AudioStudioManager: ObservableObject {
     }
 
     var isAnyEffectOrTuningActive: Bool {
-        currentRenderConfiguration.hasAnyActiveNode || tuning.abLoopEnabled
+        currentRenderConfiguration.hasAnyActiveNode
     }
 
     var currentRenderConfiguration: StudioRenderConfiguration {
@@ -168,27 +131,15 @@ final class AudioStudioManager: ObservableObject {
         if !SettingsManager.shared.enhancedFeaturesEnabled {
             return StudioRenderConfiguration()
         }
-        // Low-power mode suspends heavy visualizers and optional EQ/Reverb/Spatial FX,
-        // but ALWAYS honors explicit user pitch/speed/varispeed tuning so 升降调 never silently breaks.
+        // Low-power mode suspends heavy visualizers and optional EQ/Reverb/Spatial FX.
         if SettingsManager.shared.lowPowerMode {
-            let hasPitchOrSpeed = !tuning.isTimePitchUnity
-            let hasBasicSpatial = !tuning.isDSPDefault
-            let spatial = hasBasicSpatial
-                ? StudioDSPSnapshot(
-                    stereoWidth: Float(tuning.stereoWidth),
-                    balance: Float(tuning.balance),
-                    formantShift: Float(tuning.formantShift),
-                    dspVocalSuppression: Float(tuning.dspVocalSuppression),
-                    softLimiterEnabled: antiClippingEnabled
-                )
-                : .identity
             return StudioRenderConfiguration(
                 fxEnabled: false,
-                antiClippingEnabled: antiClippingEnabled && (hasPitchOrSpeed || hasBasicSpatial),
-                spatialSnapshot: spatial,
-                rate: tuning.clampedSpeed,
-                pitchCents: tuning.residualPitchCents,
-                varispeedRate: tuning.varispeedRate
+                antiClippingEnabled: false,
+                spatialSnapshot: .identity,
+                rate: 1.0,
+                pitchCents: 0,
+                varispeedRate: 1.0
             )
         }
         let useFX = fxEnabled
@@ -209,7 +160,7 @@ final class AudioStudioManager: ObservableObject {
 
         let combinedWidth: Float = {
             let fxW = useFX ? (effectStereoWidth + deviceProfile.stereoWidthBoost) : 1.0
-            return min(max(fxW * Float(tuning.stereoWidth), 0.0), 2.0)
+            return min(max(fxW, 0.0), 2.0)
         }()
 
         let combinedBass = useFX ? min(max(bassPunch + deviceProfile.bassPunchBoost, 0), 1) : 0
@@ -223,7 +174,7 @@ final class AudioStudioManager: ObservableObject {
         let effectiveDynamics: DynamicsMode = (useFX && dynamicsMode != .off) ? dynamicsMode : .off
         let spatial = StudioDSPSnapshot(
             stereoWidth: combinedWidth,
-            balance: Float(tuning.balance),
+            balance: 0,
             spatialMode: useFX ? spatialMode : .off,
             spatialDepth: useFX ? spatialDepth : 0,
             headphoneCrossfeed: crossfeed,
@@ -231,9 +182,9 @@ final class AudioStudioManager: ObservableObject {
             detailExciter: combinedExciter,
             tubeWarmth: combinedTube,
             transientClarity: combinedClarity,
-            formantShift: Float(tuning.formantShift),
-            dspVocalSuppression: Float(tuning.dspVocalSuppression),
-            softLimiterEnabled: antiClippingEnabled && (useFX || tuning.hasActiveAudioModification || effectiveDynamics != .off)
+            formantShift: 0,
+            dspVocalSuppression: 0,
+            softLimiterEnabled: antiClippingEnabled && (useFX || effectiveDynamics != .off)
         )
 
         return StudioRenderConfiguration(
@@ -245,9 +196,9 @@ final class AudioStudioManager: ObservableObject {
             dynamicsMode: effectiveDynamics,
             antiClippingEnabled: antiClippingEnabled,
             spatialSnapshot: spatial,
-            rate: tuning.clampedSpeed,
-            pitchCents: tuning.residualPitchCents,
-            varispeedRate: tuning.varispeedRate
+            rate: 1.0,
+            pitchCents: 0,
+            varispeedRate: 1.0
         )
     }
 
@@ -336,153 +287,6 @@ final class AudioStudioManager: ObservableObject {
         persistState()
     }
 
-    // MARK: - Pro Tuning & Per-Track Memory
-
-    func resetTuningToDefault() {
-        tuning = .default
-    }
-
-    func saveCurrentTuningPreset(name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = trimmed.isEmpty ? "调音预设 \(customTuningPresets.count + 1)" : String(trimmed.prefix(32))
-        var clean = tuning
-        clean.abLoopEnabled = false
-        clean.abLoopStart = nil
-        clean.abLoopEnd = nil
-        customTuningPresets.append(ProTuningPreset(id: UUID().uuidString, name: title, settings: clean))
-        persistState()
-    }
-
-    func applyTuningPreset(_ preset: ProTuningPreset) {
-        var next = preset.settings
-        next.abLoopEnabled = tuning.abLoopEnabled
-        next.abLoopStart = tuning.abLoopStart
-        next.abLoopEnd = tuning.abLoopEnd
-        tuning = next
-    }
-
-    func deleteTuningPreset(_ id: String) {
-        customTuningPresets.removeAll { $0.id == id }
-        persistState()
-    }
-
-    /// Sets speed so playback matches a desired target BPM based on detected original BPM.
-    func setTargetBPM(_ targetBPM: Double) {
-        guard let original = currentTrackTheory?.bpm, original > 20 else { return }
-        let ratio = min(max(targetBPM / original, 0.5), 2.0)
-        tuning.speed = (ratio * 100).rounded() / 100.0
-    }
-
-    // MARK: - AB Loop
-
-    func setABStart(_ time: TimeInterval) {
-        tuning.abLoopStart = max(0, time)
-        if let end = tuning.abLoopEnd, end <= time + 0.5 {
-            tuning.abLoopEnd = nil
-            tuning.abLoopEnabled = false
-        }
-    }
-
-    func setABEnd(_ time: TimeInterval) {
-        let start = tuning.abLoopStart ?? 0
-        guard time > start + 0.5 else { return }
-        tuning.abLoopEnd = time
-        tuning.abLoopEnabled = true
-    }
-
-    func clearABLoop() {
-        tuning.abLoopEnabled = false
-        tuning.abLoopStart = nil
-        tuning.abLoopEnd = nil
-    }
-
-    /// Called by PlayerService on playback clock ticks; returns target seek time if B-point reached.
-    func abLoopJumpTarget(for currentTime: TimeInterval) -> TimeInterval? {
-        guard tuning.abLoopEnabled,
-              let start = tuning.abLoopStart,
-              let end = tuning.abLoopEnd,
-              end > start + 0.5,
-              currentTime >= end else {
-            return nil
-        }
-        return start
-    }
-
-    // MARK: - Track Switching & On-Demand BPM/Key Analysis
-
-    func handleTrackChanged(trackKey: String?, localFileURL: URL?) {
-        activeTrackKey = trackKey
-        analysisTask?.cancel()
-        analysisTask = nil
-
-        if rememberPerTrackTuning, let key = trackKey, let saved = trackTunings[key] {
-            isBatchUpdating = true
-            tuning = saved
-            isBatchUpdating = false
-            broadcast()
-        } else if !tuning.isDefault {
-            isBatchUpdating = true
-            // Clear AB loop on track change; reset per-track tuning if memory is on.
-            if rememberPerTrackTuning {
-                tuning = .default
-            } else {
-                tuning.abLoopEnabled = false
-                tuning.abLoopStart = nil
-                tuning.abLoopEnd = nil
-            }
-            isBatchUpdating = false
-            broadcast()
-        }
-
-        if let key = trackKey, let cached = theoryCache[key] {
-            currentTrackTheory = cached
-            isAnalyzingTheory = false
-        } else {
-            currentTrackTheory = nil
-            isAnalyzingTheory = false
-            if let key = trackKey, let localFileURL {
-                analyzeTheoryIfNeeded(trackKey: key, fileURL: localFileURL)
-            }
-        }
-    }
-
-    func analyzeTheoryIfNeeded(trackKey: String, fileURL: URL) {
-        if let cached = theoryCache[trackKey] {
-            currentTrackTheory = cached
-            return
-        }
-        analysisTask?.cancel()
-        isAnalyzingTheory = true
-        analysisTask = Task.detached(priority: .utility) {
-            let result = TrackMusicTheoryAnalyzer.analyze(fileURL: fileURL)
-            await MainActor.run {
-                guard !Task.isCancelled else { return }
-                self.isAnalyzingTheory = false
-                if let result {
-                    self.theoryCache[trackKey] = result
-                    if self.activeTrackKey == trackKey {
-                        self.currentTrackTheory = result
-                    }
-                }
-            }
-        }
-    }
-
-    /// Called when macOS `AnalysisStore` already has BPM/Key so we skip redundant decode.
-    func adoptCachedAnalysis(trackKey: String, bpm: Double, keyPitchClass: Int?, keyIsMinor: Bool, confidence: Double) {
-        guard bpm > 0 else { return }
-        let names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
-        let keyName: String? = keyPitchClass.flatMap { pc in
-            (0..<12).contains(pc) ? "\(names[pc]) \(keyIsMinor ? "小调" : "大调")" : nil
-        }
-        let info = TrackTheoryInfo(bpm: bpm, keyName: keyName, confidence: confidence)
-        theoryCache[trackKey] = info
-        if activeTrackKey == trackKey {
-            currentTrackTheory = info
-            isAnalyzingTheory = false
-        }
-    }
-
     func broadcast() {
         onRenderConfigurationChanged?(currentRenderConfiguration)
     }
@@ -514,9 +318,6 @@ final class AudioStudioManager: ObservableObject {
         deviceProfile = saved.deviceProfile
         antiClippingEnabled = saved.antiClippingEnabled
         customPresets = saved.customPresets
-        rememberPerTrackTuning = saved.rememberPerTrackTuning
-        trackTunings = saved.trackTunings
-        customTuningPresets = saved.customTuningPresets
         isBatchUpdating = false
     }
 
@@ -538,10 +339,7 @@ final class AudioStudioManager: ObservableObject {
             dynamicsMode: dynamicsMode,
             deviceProfile: deviceProfile,
             antiClippingEnabled: antiClippingEnabled,
-            customPresets: customPresets,
-            rememberPerTrackTuning: rememberPerTrackTuning,
-            trackTunings: trackTunings,
-            customTuningPresets: customTuningPresets
+            customPresets: customPresets
         )
         do {
             let data = try JSONEncoder().encode(state)
