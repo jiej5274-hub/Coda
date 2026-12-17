@@ -1837,8 +1837,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
     case sleepTimer
     case similarSongs
     case lyricShare
-    case playbackSpeed
-    case abLoop
     case download
     case addToPlaylist
 
@@ -1862,8 +1860,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .sleepTimer: return "睡眠定时"
         case .similarSongs: return "相似歌曲"
         case .lyricShare: return "歌词分享卡片"
-        case .playbackSpeed: return "倍速调节"
-        case .abLoop: return "A-B 片段循环"
         case .download: return "一键下载"
         case .addToPlaylist: return "收藏到歌单"
         }
@@ -1877,13 +1873,11 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .comments: return "查看当前歌曲热门评论"
         case .queue: return "查看待播队列、定位歌曲与播放历史"
         case .lyrics: return "在专辑封面与滚动歌词之间快速切换"
-        case .audioStudio: return "一键打开 39 套音效预设、10 段 EQ 与升降调"
+        case .audioStudio: return "一键打开 39 套音效预设、10 段 EQ"
         case .karaoke: return "立即进入当前歌曲的 K 歌录音房"
         case .sleepTimer: return "快捷设置倒计时或本曲播完停止"
         case .similarSongs: return "发现同风格曲目，试听不打断歌词页"
         case .lyricShare: return "将当前歌词渲染为 Folia 视觉分享长图"
-        case .playbackSpeed: return "快捷切换 0.75x – 1.5x 变速不变调"
-        case .abLoop: return "点选 A/B 两点自动复读练唱或扒谱"
         case .download: return "一键缓存离线播放（已下载绿色高亮）"
         case .addToPlaylist: return "快速将当前歌曲收入个人歌单"
         }
@@ -1902,8 +1896,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .sleepTimer: return "moon.zzz.fill"
         case .similarSongs: return "sparkles"
         case .lyricShare: return "square.and.arrow.up"
-        case .playbackSpeed: return "gauge.with.dots.needle.67percent"
-        case .abLoop: return "repeat.1.circle"
         case .download: return "arrow.down.circle"
         case .addToPlaylist: return "text.badge.plus"
         }
