@@ -94,7 +94,6 @@ struct NowPlayingView: View {
     private enum ActionBarSheet: Identifiable {
         case lastSimilar
         case audioStudio
-        case karaoke(Track)
         case sleepTimer
         case similarSongs(Track)
         case lyricShare(LyricExcerpt)
@@ -103,7 +102,6 @@ struct NowPlayingView: View {
             switch self {
             case .lastSimilar: return "lastSimilar"
             case .audioStudio: return "audioStudio"
-            case .karaoke(let t): return "karaoke-\(t.id)"
             case .sleepTimer: return "sleepTimer"
             case .similarSongs(let t): return "similar-\(t.id)"
             case .lyricShare(let e): return "lyricShare-\(e.id)"
@@ -253,10 +251,6 @@ struct NowPlayingView: View {
                     }
                 case .audioStudio:
                     AudioStudioSheet()
-                        .environmentObject(player)
-                        .preferredColorScheme(.dark)
-                case .karaoke(let track):
-                    KaraokeStudioView(track: track)
                         .environmentObject(player)
                         .preferredColorScheme(.dark)
                 case .sleepTimer:
@@ -1377,14 +1371,6 @@ struct NowPlayingView: View {
                 activeActionSheet = .audioStudio
             }
 
-        case .karaoke:
-            iPadPanelButton("mic.fill", label: "K 歌房", selected: false) {
-                if let track = player.currentTrack {
-                    activeActionSheet = .karaoke(track)
-                }
-            }
-            .disabled(player.currentTrack == nil)
-
         case .sleepTimer:
             iPadPanelButton("moon.zzz.fill", label: "睡眠定时", selected: sleepTimer.state != .inactive) {
                 activeActionSheet = .sleepTimer
@@ -2045,7 +2031,6 @@ struct NowPlayingTrackMoreMenu: View {
     @ObservedObject private var settings = SettingsManager.shared
     @Environment(\.nowPlayingToggleDrivingMode) private var toggleDrivingModeAction
     @State private var studioSheetTab: AudioStudioTab?
-    @State private var showKaraokeStudio = false
     @State private var showSimilarSongs = false
     @State private var showSongRecognition = false
     @State private var showCustomSleepTimer = false
@@ -2064,11 +2049,6 @@ struct NowPlayingTrackMoreMenu: View {
         menu
             .sheet(item: $studioSheetTab) { _ in
                 AudioStudioSheet()
-                    .environmentObject(player)
-                    .preferredColorScheme(.dark)
-            }
-            .sheet(isPresented: $showKaraokeStudio) {
-                KaraokeStudioView(track: track)
                     .environmentObject(player)
                     .preferredColorScheme(.dark)
             }
@@ -2268,18 +2248,6 @@ struct NowPlayingTrackMoreMenu: View {
                         dismissMoreSheetAndRun { studioSheetTab = .effects }
                     } label: {
                         Label("专业音效与均衡器", systemImage: "slider.vertical.3")
-                    }
-
-                    Button {
-                        dismissMoreSheetAndRun { studioSheetTab = .accompaniment }
-                    } label: {
-                        Label("伴奏与 AI 分轨", systemImage: "waveform.and.mic")
-                    }
-
-                    Button {
-                        dismissMoreSheetAndRun { showKaraokeStudio = true }
-                    } label: {
-                        Label("进入 K 歌房", systemImage: "mic.fill")
                     }
 
                     Button {
@@ -2539,22 +2507,6 @@ struct NowPlayingTrackMoreMenu: View {
             studioSheetTab = .effects
         } label: {
             Label("专业音效与均衡器", systemImage: "slider.vertical.3")
-        }
-        Button {
-            #if os(macOS)
-            showsMorePopover = false
-            #endif
-            studioSheetTab = .accompaniment
-        } label: {
-            Label("伴奏与 AI 分轨", systemImage: "waveform.and.mic")
-        }
-        Button {
-            #if os(macOS)
-            showsMorePopover = false
-            #endif
-            showKaraokeStudio = true
-        } label: {
-            Label("进入 K 歌房", systemImage: "mic.fill")
         }
         Button {
             #if os(macOS)
