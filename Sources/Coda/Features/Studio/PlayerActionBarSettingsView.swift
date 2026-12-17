@@ -69,12 +69,6 @@ struct PlayerActionBarSettingsPage: View {
                     } label: {
                         Label("极简纯净版（音效 / 定时 / 队列 / 歌词）", systemImage: "circle.grid.2x2")
                     }
-                    Button {
-                        settings.playerActionBarItems = [.chorus, .audioStudio, .karaoke, .queue, .lyrics]
-                        ToastCenter.shared.show("已切换为 K 歌功能栏（5 项）")
-                    } label: {
-                        Label("K 歌版（高潮 / 音效 / K 歌）", systemImage: "slider.horizontal.3")
-                    }
                     Button(role: .destructive) {
                         settings.resetPlayerActionBarItems()
                         ToastCenter.shared.show("已恢复默认功能栏布局")
