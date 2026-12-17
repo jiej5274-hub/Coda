@@ -96,7 +96,6 @@ struct NowPlayingView: View {
         case audioStudio
         case sleepTimer
         case similarSongs(Track)
-        case lyricShare(LyricExcerpt)
 
         var id: String {
             switch self {
@@ -104,7 +103,6 @@ struct NowPlayingView: View {
             case .audioStudio: return "audioStudio"
             case .sleepTimer: return "sleepTimer"
             case .similarSongs(let t): return "similar-\(t.id)"
-            case .lyricShare(let e): return "lyricShare-\(e.id)"
             }
         }
     }
@@ -112,7 +110,6 @@ struct NowPlayingView: View {
     @State private var manualDrivingMode = false
     @State private var dismissedDrivingSessionKey: String? = nil
     @State private var activeActionSheet: ActionBarSheet?
-    @ObservedObject private var fullScreenStage = FoliaStageFullScreenController.shared
 
     private var isDrivingModeActive: Bool {
         guard settings.enhancedFeaturesEnabled else { return false }
@@ -139,23 +136,6 @@ struct NowPlayingView: View {
         }
     }
 
-    private func toggleFoliaDynamicLyrics() {
-        guard settings.enhancedFeaturesEnabled else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            if !settings.foliaKineticLyricsEnabled {
-                if isDrivingModeActive {
-                    manualDrivingMode = false
-                    dismissedDrivingSessionKey = bluetooth.currentConnectionSessionID ?? "manual"
-                }
-                settings.foliaKineticLyricsEnabled = true
-            } else {
-                settings.foliaKineticLyricsEnabled = false
-                playlistTrack = nil
-                iPadPanel = .lyrics
-            }
-        }
-    }
-
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -169,14 +149,6 @@ struct NowPlayingView: View {
                     DrivingModePlayerView(
                         onExitDrivingMode: exitDrivingModeForCurrentSession,
                         onCloseNowPlaying: close
-                    )
-                    .transition(.opacity)
-                } else if settings.enhancedFeaturesEnabled && settings.foliaKineticLyricsEnabled && player.showNowPlaying {
-                    FoliaSeamlessStageView(
-                        palette: colors,
-                        artworkImage: artworkImage,
-                        onCloseNowPlaying: close,
-                        onToggleDrivingMode: toggleDrivingMode
                     )
                     .transition(.opacity)
                 } else {
@@ -222,20 +194,18 @@ struct NowPlayingView: View {
             }
             #if os(macOS)
             .overlay(alignment: .top) {
-                if !settings.foliaKineticLyricsEnabled || isDrivingModeActive {
-                    VStack(spacing: 8) {
-                        DesktopPlayerHandle(close: close)
-                            .padding(.top, NowPlayingSplitGeometry.verticalInset(height: geo.size.height))
-                        if let session = similarSongsService.lastSession, !isDrivingModeActive {
-                            returnToLastSimilarPill(session: session)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                        }
+                VStack(spacing: 8) {
+                    DesktopPlayerHandle(close: close)
+                        .padding(.top, NowPlayingSplitGeometry.verticalInset(height: geo.size.height))
+                    if let session = similarSongsService.lastSession, !isDrivingModeActive {
+                        returnToLastSimilarPill(session: session)
+                            .transition(.move(edge: .top).combined(with: .opacity))
                     }
                 }
             }
             #else
             .overlay(alignment: .top) {
-                if let session = similarSongsService.lastSession, !isDrivingModeActive, !settings.foliaKineticLyricsEnabled {
+                if let session = similarSongsService.lastSession, !isDrivingModeActive {
                     returnToLastSimilarPill(session: session)
                         .padding(.top, UIDevice.current.userInterfaceIdiom == .pad ? 18 : 6)
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -258,8 +228,6 @@ struct NowPlayingView: View {
                 case .similarSongs(let track):
                     SimilarSongsSheet(seedTrack: track)
                         .environmentObject(player)
-                case .lyricShare(let excerpt):
-                    LyricShareStudio(excerpt: excerpt)
                 }
             }
         }
@@ -298,11 +266,7 @@ struct NowPlayingView: View {
         }
         #if os(macOS)
         .onExitCommand {
-            if fullScreenStage.isPresented {
-                fullScreenStage.close()
-            } else {
-                close()
-            }
+            close()
         }
         #endif
     }
@@ -398,16 +362,6 @@ struct NowPlayingView: View {
 
     @ViewBuilder
     private func backdrop(size: CGSize) -> some View {
-        let foliaOpaqueBackground = !isDrivingModeActive
-            && settings.foliaKineticLyricsEnabled
-            && player.showNowPlaying
-            && FoliaBackgroundMode.resolve(settings.foliaBackgroundModeRaw) != .transparent
-        if foliaOpaqueBackground {
-            // Avoid keeping a second full-screen Metal fluid renderer & video cover mounted underneath
-            // opaque Folia WebGL shaders, cutting GPU heat and RAM usage significantly.
-            Color(red: 0.04, green: 0.045, blue: 0.07)
-                .ignoresSafeArea()
-        } else {
             #if os(iOS)
             let immersive = showsMotionCover(size: size)
             #else
@@ -431,7 +385,6 @@ struct NowPlayingView: View {
                 }
                 .animation(.easeInOut(duration: 0.45), value: motionCover.cover)
                 #endif
-        }
     }
 
     private struct MotionCoverRequest: Equatable {
@@ -441,7 +394,6 @@ struct NowPlayingView: View {
     }
 
     private var motionCoverEnabled: Bool {
-        guard !settings.foliaKineticLyricsEnabled else { return false }
         #if os(iOS)
         guard scenePhase != .background else { return false }
         #endif
@@ -1301,11 +1253,6 @@ struct NowPlayingView: View {
         case .chorus:
             chorusJumpUtilityButton
 
-        case .folia:
-            iPadPanelButton("sparkles.tv", label: "Folia 动态歌词", selected: settings.foliaKineticLyricsEnabled) {
-                toggleFoliaDynamicLyrics()
-            }
-
         case .driving:
             iPadPanelButton("car.fill", label: "车载驾驶模式", selected: isDrivingModeActive) {
                 toggleDrivingMode()
@@ -1381,23 +1328,6 @@ struct NowPlayingView: View {
                 if let track = player.currentTrack {
                     activeActionSheet = .similarSongs(track)
                 }
-            }
-            .disabled(player.currentTrack == nil)
-
-        case .lyricShare:
-            iPadPanelButton("square.and.arrow.up", label: "歌词分享卡片", selected: false) {
-                guard let track = player.currentTrack,
-                      let lyrics = player.lyrics,
-                      !lyrics.lines.isEmpty else {
-                    ToastCenter.shared.show("当前歌曲暂无可分享的歌词")
-                    return
-                }
-                let anchor = min(max(0, player.lyricsCursor.activeIndex ?? 0), lyrics.lines.count - 1)
-                activeActionSheet = .lyricShare(LyricExcerpt(
-                    track: track,
-                    lines: lyrics.lines.map(\.text),
-                    anchor: anchor
-                ))
             }
             .disabled(player.currentTrack == nil)
 
@@ -2035,7 +1965,6 @@ struct NowPlayingTrackMoreMenu: View {
     @State private var showSongRecognition = false
     @State private var showCustomSleepTimer = false
     @State private var showListeningStats = false
-    @State private var showFoliaCast = false
 
     #if os(macOS)
     @State private var showsMorePopover = false
@@ -2070,13 +1999,6 @@ struct NowPlayingTrackMoreMenu: View {
                 #if os(macOS)
                 .frame(minWidth: 680, minHeight: 620)
                 #endif
-            }
-            .sheet(isPresented: $showFoliaCast) {
-                FoliaCastSheet()
-                    #if os(iOS)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                    #endif
             }
     }
 
@@ -2265,23 +2187,6 @@ struct NowPlayingTrackMoreMenu: View {
                     SleepTimerMenu(player: player, onOpenCustom: {
                         dismissMoreSheetAndRun { showCustomSleepTimer = true }
                     })
-
-                    Toggle(isOn: Binding(
-                        get: { settings.foliaKineticLyricsEnabled },
-                        set: { newValue in
-                            settings.foliaKineticLyricsEnabled = newValue
-                            ToastCenter.shared.show(newValue ? "已开启原版 Folia 19 套动态歌词舞台" : "已切回经典滚动歌词")
-                        }
-                    )) {
-                        Label("Folia 动态歌词舞台（19 套特效）", systemImage: "sparkles.tv")
-                    }
-                    .tint(Theme.accent)
-
-                    Button {
-                        dismissMoreSheetAndRun { showFoliaCast = true }
-                    } label: {
-                        Label("投屏 Folia 动态歌词到大屏", systemImage: "tv.and.mediabox")
-                    }
 
                     Toggle(isOn: Binding(
                         get: { settings.lowPowerMode },
@@ -2523,24 +2428,6 @@ struct NowPlayingTrackMoreMenu: View {
             showListeningStats = true
         } label: {
             Label("听歌时长统计", systemImage: "chart.bar.fill")
-        }
-        Button {
-            #if os(macOS)
-            showsMorePopover = false
-            #endif
-            settings.foliaKineticLyricsEnabled.toggle()
-            ToastCenter.shared.show(settings.foliaKineticLyricsEnabled ? "已开启原版 Folia 19 套动态歌词舞台" : "已切回经典滚动歌词")
-        } label: {
-            Label(settings.foliaKineticLyricsEnabled ? "切回经典歌词布局" : "Folia 动态歌词舞台（19 套）",
-                  systemImage: "sparkles.tv")
-        }
-        Button {
-            #if os(macOS)
-            showsMorePopover = false
-            #endif
-            showFoliaCast = true
-        } label: {
-            Label("投屏 Folia 动态歌词到大屏", systemImage: "tv.and.mediabox")
         }
         Button {
             #if os(macOS)
