@@ -113,7 +113,6 @@ struct StudioQuickHubSheet: View {
     @ObservedObject private var settings = SettingsManager.shared
     @ObservedObject private var studio = AudioStudioManager.shared
     @ObservedObject private var repos = SourceRepositorySubscriptions.shared
-    @ObservedObject private var castServer = FoliaCastServer.shared
 
     @State private var activeModal: ModalDestination?
 
@@ -123,7 +122,6 @@ struct StudioQuickHubSheet: View {
         case stats
         case sleepTimer
         case runLog
-        case cast
         case actionBar
         case localAudio
         case localPlaylists
@@ -136,29 +134,6 @@ struct StudioQuickHubSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(isOn: $settings.foliaKineticLyricsEnabled) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Label("Folia 动态歌词舞台（19 套 + 6 背景）", systemImage: "sparkles.tv")
-                            Text("全屏无黑框融合，可在播放页顶部随时切换模式与全屏沉浸")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(Theme.accent)
-
-                    if settings.foliaKineticLyricsEnabled {
-                        Picker("动态歌词舞台", selection: $settings.foliaStageModeRaw) {
-                            ForEach(FoliaStageMode.allCases) { mode in
-                                Text("\(mode.badgeNumber) · \(mode.displayName)").tag(mode.rawValue)
-                            }
-                        }
-                        Picker("舞台背景", selection: $settings.foliaBackgroundModeRaw) {
-                            ForEach(FoliaBackgroundMode.allCases) { bg in
-                                Text(bg.displayName).tag(bg.rawValue)
-                            }
-                        }
-                    }
-
                     Button {
                         activeModal = .actionBar
                     } label: {
@@ -169,30 +144,6 @@ struct StudioQuickHubSheet: View {
                             Text("已选 \(settings.playerActionBarItems.count) 项")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        activeModal = .cast
-                    } label: {
-                        HStack {
-                            Label("Folia 动态歌词大屏投屏", systemImage: "tv.and.mediabox")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if castServer.hasActiveProjection {
-                                Text(castServer.connectedClientsCount > 0 ? "已投屏 \(castServer.connectedClientsCount) 台" : "屏幕镜像中")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Theme.accent)
-                            } else if castServer.isRunning {
-                                Text("待连接（未投上屏）")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
                             Image(systemName: "chevron.right")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.tertiary)
@@ -382,8 +333,6 @@ struct StudioQuickHubSheet: View {
                 #if os(macOS)
                 .frame(minWidth: 580, minHeight: 540)
                 #endif
-            case .cast:
-                FoliaCastSheet()
             case .actionBar:
                 NavigationStack {
                     PlayerActionBarSettingsPage(showsDoneButton: true)
