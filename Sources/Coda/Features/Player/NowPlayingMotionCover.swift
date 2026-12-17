@@ -177,6 +177,12 @@ final class LoopingVideoView: UIView {
             },
             center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.player.pause()
+            },
+            // v11 port (from local enhanced v11): re-evaluate when Low Power Mode
+            // turns on/off, so the video pauses in Low Power Mode and resumes
+            // when it turns off without waiting for a track change.
+            center.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+                self?.apply()
             }
         ]
     }
@@ -191,7 +197,10 @@ final class LoopingVideoView: UIView {
 
     private func apply() {
         let foreground = UIApplication.shared.applicationState == .active
-        if playing && foreground { player.play() } else { player.pause() }
+        // v11 port (from local enhanced v11): pause video decoding in Low Power
+        // Mode, leaving only the static cover frame; resumes when Low Power Mode
+        // turns off (observer in init) or the app returns to the foreground.
+        if playing && foreground && !ProcessInfo.processInfo.isLowPowerModeEnabled { player.play() } else { player.pause() }
     }
 
     func stop() {
@@ -234,6 +243,8 @@ final class MacLoopingCoverNSView: NSView {
     private var playerLayer = AVPlayerLayer()
     private var readiness: NSKeyValueObservation?
     private var windowObserver: NSObjectProtocol?
+    /// v11 port (from local enhanced v11): Low Power Mode state observer.
+    private var powerStateObserver: NSObjectProtocol?
 
     init(url: URL, onReady: @escaping () -> Void) {
         self.currentURL = url
@@ -264,12 +275,23 @@ final class MacLoopingCoverNSView: NSView {
             guard let self, let window = note.object as? NSWindow, window == self.window else { return }
             self.applyPlayback()
         }
+        // v11 port (from local enhanced v11): re-evaluate when Low Power Mode
+        // turns on/off, so the video pauses in Low Power Mode and resumes when
+        // it turns off without waiting for a track change.
+        powerStateObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name.NSProcessInfoPowerStateDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.applyPlayback()
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     deinit {
         if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
+        if let powerStateObserver { NotificationCenter.default.removeObserver(powerStateObserver) }
         readiness = nil
     }
 
@@ -311,7 +333,10 @@ final class MacLoopingCoverNSView: NSView {
 
     private func applyPlayback() {
         let visible = window?.occlusionState.contains(.visible) ?? true
-        if playing && visible {
+        // v11 port (from local enhanced v11): pause video decoding in Low Power
+        // Mode, leaving only the static cover frame. (The doc comment above
+        // already claimed Low Power Mode pausing; the check itself was missing.)
+        if playing && visible && !ProcessInfo.processInfo.isLowPowerModeEnabled {
             player.play()
         } else {
             player.pause()
@@ -333,22 +358,36 @@ final class MacLoopingCoverNSView: NSView {
 struct MotionCoverBreathingModifier: ViewModifier {
     let active: Bool
     @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// v11 port (from local enhanced v11 `VisualWorkGate`): the caller's `active`
+    /// already covers playing / foreground / window visibility; Low Power Mode
+    /// and Reduce Motion are gated here so the fallback never animates while the
+    /// system is saving power or motion is reduced. The power-state observer
+    /// below makes a Low Power Mode toggle take effect immediately instead of
+    /// waiting for the next playback / foreground change.
+    private var effectiveActive: Bool {
+        active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(active ? (phase ? 1.075 : 1.015) : 1.0)
-            .offset(x: active ? (phase ? 4 : -4) : 0, y: active ? (phase ? -3 : 3) : 0)
+            .scaleEffect(effectiveActive ? (phase ? 1.075 : 1.015) : 1.0)
+            .offset(x: effectiveActive ? (phase ? 4 : -4) : 0, y: effectiveActive ? (phase ? -3 : 3) : 0)
             .animation(
-                active
+                effectiveActive
                     ? .easeInOut(duration: 7.5).repeatForever(autoreverses: true)
                     : .easeOut(duration: 0.45),
-                value: active ? phase : false
+                value: effectiveActive ? phase : false
             )
             .onAppear {
-                if active { phase = true }
+                if effectiveActive { phase = true }
             }
-            .onChange(of: active) { isActive in
+            .onChange(of: effectiveActive) { isActive in
                 phase = isActive
+            }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name.NSProcessInfoPowerStateDidChange)) { _ in
+                phase = effectiveActive
             }
     }
 }
