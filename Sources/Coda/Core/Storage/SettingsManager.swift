@@ -1833,7 +1833,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
     case queue
     case lyrics
     case audioStudio
-    case karaoke
     case sleepTimer
     case similarSongs
     case lyricShare
@@ -1856,7 +1855,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .queue: return "待播清单 / 历史"
         case .lyrics: return "经典歌词"
         case .audioStudio: return "专业音效 / EQ"
-        case .karaoke: return "K 歌房"
         case .sleepTimer: return "睡眠定时"
         case .similarSongs: return "相似歌曲"
         case .lyricShare: return "歌词分享卡片"
@@ -1874,7 +1872,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .queue: return "查看待播队列、定位歌曲与播放历史"
         case .lyrics: return "在专辑封面与滚动歌词之间快速切换"
         case .audioStudio: return "一键打开 39 套音效预设、10 段 EQ"
-        case .karaoke: return "立即进入当前歌曲的 K 歌录音房"
         case .sleepTimer: return "快捷设置倒计时或本曲播完停止"
         case .similarSongs: return "发现同风格曲目，试听不打断歌词页"
         case .lyricShare: return "将当前歌词渲染为 Folia 视觉分享长图"
@@ -1892,7 +1889,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .queue: return "list.bullet"
         case .lyrics: return "quote.bubble"
         case .audioStudio: return "slider.horizontal.3"
-        case .karaoke: return "mic.fill"
         case .sleepTimer: return "moon.zzz.fill"
         case .similarSongs: return "sparkles"
         case .lyricShare: return "square.and.arrow.up"
