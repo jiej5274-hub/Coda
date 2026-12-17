@@ -578,12 +578,6 @@ final class PlayerService: ObservableObject {
         #endif
 
         spectrumDemandObservations = [
-            SettingsManager.shared.$foliaKineticLyricsEnabled.removeDuplicates().dropFirst().sink { [weak self] _ in
-                self?.syncSpectrumSamplingEnabled()
-            },
-            SettingsManager.shared.$foliaStageModeRaw.removeDuplicates().dropFirst().sink { [weak self] _ in
-                self?.syncSpectrumSamplingEnabled()
-            },
             SettingsManager.shared.$lowPowerMode.removeDuplicates().dropFirst().sink { [weak self] _ in
                 self?.syncSpectrumSamplingEnabled()
             },
@@ -1846,8 +1840,6 @@ final class PlayerService: ObservableObject {
         #endif
         if !showsLyrics { return .milliseconds(250) }
         if settings.lowPowerMode || !settings.enhancedFeaturesEnabled { return .milliseconds(160) }
-        // Folia runs its own 10 Hz bridge anchor + JS performance.now() extrapolation.
-        if showNowPlaying && settings.foliaKineticLyricsEnabled { return .milliseconds(100) }
         return .milliseconds(50)
     }
 
@@ -1860,10 +1852,8 @@ final class PlayerService: ObservableObject {
         #endif
         let thermalState = ProcessInfo.processInfo.thermalState
         let thermalWarm = thermalState == .serious || thermalState == .critical
-        let isFoliaStill = settings.foliaKineticLyricsEnabled
-            && FoliaStageMode.resolve(settings.foliaStageModeRaw) == .still
         let hasLiveVisualizer = settings.enhancedFeaturesEnabled && isPlaying
-            && ((showNowPlaying && !isFoliaStill) || FoliaCastServer.shared.hasActiveProjection)
+            && showNowPlaying
         let tapEnabled = visible && !settings.lowPowerMode && !thermalWarm && hasLiveVisualizer
         engine.setSpectrumTapEnabled(tapEnabled)
         AudioSpectrum.shared.setBackgroundBypass(!visible)
