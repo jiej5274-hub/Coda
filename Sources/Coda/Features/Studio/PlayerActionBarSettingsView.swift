@@ -59,9 +59,9 @@ struct PlayerActionBarSettingsPage: View {
                 Section("快捷方案与重置") {
                     Button {
                         settings.playerActionBarItems = PlayerActionBarItem.defaultItems
-                        ToastCenter.shared.show("已切换为经典默认功能栏（6 项）")
+                        ToastCenter.shared.show("已切换为经典默认功能栏（5 项）")
                     } label: {
-                        Label("经典完整版（高潮 / Folia / 车载 / 评论 / 队列 / 歌词）", systemImage: "sparkles")
+                        Label("经典完整版（高潮 / 车载 / 评论 / 队列 / 歌词）", systemImage: "sparkles")
                     }
                     Button {
                         settings.playerActionBarItems = [.audioStudio, .sleepTimer, .queue, .lyrics]
