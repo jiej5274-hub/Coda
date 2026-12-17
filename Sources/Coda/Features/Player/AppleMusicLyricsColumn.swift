@@ -70,7 +70,6 @@ struct AppleMusicLyricsColumn: View {
     @State private var movement: LyricScrollMovement?
     #endif
     @State private var seekFeedback: LyricSeekFeedback?
-    @State private var shareExcerpt: LyricExcerpt?
 
     private let anchor = UnitPoint(x: 0.5, y: 0.36)
 
@@ -140,9 +139,6 @@ struct AppleMusicLyricsColumn: View {
                                     isUserScrolling = false
                                     follow(index, proxy: proxy, height: viewport.size.height, animated: true, isManualSeek: true)
                                 },
-                                onLongPressShare: {
-                                    openShare(at: index)
-                                }
                             )
                             // Rows only re-render when their own visual inputs
                             // change; a line change touches a handful of rows.
@@ -362,16 +358,8 @@ struct AppleMusicLyricsColumn: View {
                 .lyricsScrollTracking(isUserScrolling: $isUserScrolling) {
                     follow(cursor.activeIndex, proxy: proxy, height: viewport.size.height, animated: true, isBrowsingReturn: true)
                 }
-                .sheet(item: $shareExcerpt) { excerpt in
-                    LyricShareStudio(excerpt: excerpt)
-                }
             }
         }
-    }
-
-    private func openShare(at index: Int) {
-        guard let track = player.currentTrack, !lyrics.lines.isEmpty else { return }
-        shareExcerpt = LyricExcerpt(track: track, lines: lyrics.lines.map(\.text), anchor: index)
     }
 
     private func lyricsViewportMask(height: CGFloat) -> some View {
@@ -841,14 +829,12 @@ private struct AppleMusicLyricRow: View, Equatable {
     let fontSize: CGFloat
     let viewportHeight: CGFloat
     let seek: () -> Void
-    var onLongPressShare: () -> Void = {}
 
     @EnvironmentObject private var settings: SettingsManager
     @ObservedObject private var lyricFonts = LyricFontLibrary.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject private var blurGate = LyricBlurGate.shared
-    @State private var suppressNextSeekUntil: Date = .distantPast
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.line == rhs.line && lhs.isActive == rhs.isActive
@@ -933,7 +919,6 @@ private struct AppleMusicLyricRow: View, Equatable {
 
     var body: some View {
         Button {
-            guard Date() >= suppressNextSeekUntil else { return }
             seek()
         } label: {
             VStack(alignment: horizontalAlignment, spacing: 0) {
@@ -971,22 +956,8 @@ private struct AppleMusicLyricRow: View, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(LyricPressButtonStyle(isSeekTarget: isSeekTarget))
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                suppressNextSeekUntil = Date().addingTimeInterval(0.75)
-                #if os(iOS)
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                #endif
-                onLongPressShare()
-            }
-        )
         #if os(macOS)
         .contextMenu {
-            Button {
-                onLongPressShare()
-            } label: {
-                Label("选择多句生成歌词卡片", systemImage: "square.and.arrow.up")
-            }
             Button {
                 seek()
             } label: {
