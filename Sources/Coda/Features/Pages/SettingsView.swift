@@ -5,7 +5,7 @@ import SwiftUI
 enum SettingsPage: Hashable {
     /// Theme, bottom bar, display & general interaction.
     case general
-    /// Lyrics appearance, Folia 19-mode stage, duet layout, custom font & share card.
+    /// Lyrics appearance, duet layout, custom font.
     case lyricsAndStage
     case playerActionBar
     case mergedAndChorus
@@ -143,8 +143,8 @@ struct SettingsView: View {
             #else
             SettingsPageLink(page: .general, title: "通用、底栏与显示", systemImage: "paintbrush")
             #endif
-            SettingsPageLink(page: .lyricsAndStage, title: "歌词舞台、字体与分享", systemImage: "sparkles.tv") {
-                Text(settings.foliaKineticLyricsEnabled ? "Folia 已开" : "经典歌词")
+            SettingsPageLink(page: .lyricsAndStage, title: "歌词、字体与分享", systemImage: "sparkles.tv") {
+                Text("经典歌词")
             }
             SettingsPageLink(page: .playerActionBar, title: "播放页功能栏自定义", systemImage: "square.grid.2x2") {
                 Text("已选 \(settings.playerActionBarItems.count) 项")
@@ -529,7 +529,7 @@ private struct GeneralSettingsPage: View {
     }
 }
 
-/// Dedicated page for Lyrics Styling, Duet Alignment, Folia 19-Mode Stage, Custom Font & Share Cards.
+/// Dedicated page for Lyrics Styling, Duet Alignment, Custom Font.
 private struct LyricsAndStageSettingsPage: View {
     @EnvironmentObject private var settings: SettingsManager
 
@@ -545,45 +545,10 @@ private struct LyricsAndStageSettingsPage: View {
                     .tint(Theme.accent)
             }
 
-            Section {
-                settingsToggleRow(
-                    "Folia 沉浸式动态歌词舞台（原版 19 套 + 6 套背景）",
-                    detail: "离线内置开源 Folia 视觉引擎，全屏无黑框融合播放；关闭后彻底释放 WebGL 上下文，零后台耗电与发热",
-                    isOn: $settings.foliaKineticLyricsEnabled
-                )
-                if settings.foliaKineticLyricsEnabled {
-                    Picker("默认动态歌词舞台", selection: $settings.foliaStageModeRaw) {
-                        ForEach(FoliaStageMode.allCases) { mode in
-                            Text("\(mode.badgeNumber) · \(mode.displayName)").tag(mode.rawValue)
-                        }
-                    }
-                    Picker("默认舞台背景", selection: $settings.foliaBackgroundModeRaw) {
-                        ForEach(FoliaBackgroundMode.allCases) { bg in
-                            Text(bg.displayName).tag(bg.rawValue)
-                        }
-                    }
-                    Picker("全屏沉浸自动隐藏", selection: $settings.foliaImmersiveAutoHideSeconds) {
-                        ForEach(SettingsManager.foliaImmersiveAutoHideOptions, id: \.self) { sec in
-                            Text(sec == 15 ? "\(sec) 秒（默认）" : "\(sec) 秒").tag(sec)
-                        }
-                    }
-                }
-            } header: {
-                Text("Folia 沉浸式动态歌词舞台")
-            }
-
             LyricFontSettings()
 
-            Section("歌词分享卡片（长按歌词生成）") {
-                TextField("自定义署名（默认 \(AppAboutInfo.customAccountHandle)，留空则隐藏）", text: $settings.lyricShareCustomSignature)
-                LabeledContent("作者固定标识") {
-                    Text(AppAboutInfo.fixedGitHubWatermark)
-                        .font(.callout.weight(.semibold).monospaced())
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
-        .settingsPageTitle("歌词舞台、字体与分享")
+        .settingsPageTitle("歌词、字体与分享")
     }
 }
 
