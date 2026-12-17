@@ -463,12 +463,6 @@ final class SettingsManager: ObservableObject {
         static let reportPosterAuthorName = "settings.reportPosterAuthorName"
         static let lyricShareCustomSignature = "settings.lyricShareCustomSignature"
         static let lyricShareShowBrandBadge = "settings.lyricShareShowBrandBadge"
-        static let foliaKineticLyricsEnabled = "settings.foliaKineticLyricsEnabled"
-        static let foliaStageMode = "settings.foliaStageMode"
-        static let foliaBackgroundMode = "settings.foliaBackgroundMode"
-        static let foliaImmersiveAutoHideSeconds = "settings.foliaImmersiveAutoHideSeconds"
-        static let foliaExternalDisplayEnabled = "settings.foliaExternalDisplayEnabled"
-        static let carPlayDynamicLyricsPromptEnabled = "settings.carPlayDynamicLyricsPromptEnabled"
         static let directLikeToTrackPlatform = "settings.directLikeToTrackPlatform"
         static let lowPowerMode = "settings.lowPowerMode"
         static let collapsedLibraryProviders = "settings.collapsedLibraryProviders"
@@ -743,7 +737,7 @@ final class SettingsManager: ObservableObject {
 
     /// Master switch for ALL Studio enhanced features.
     /// When `false` ("纯净原版模式"), all custom UI, extra Settings sections, DSP effects,
-    /// Folia stage, Driving Mode, Chorus locator, and background HUD helpers stay dormant & hidden
+    /// Driving Mode, Chorus locator, and background HUD helpers stay dormant & hidden
     /// for a stock-vanilla ultra-clean, ultra-battery-saving experience.
     /// Tapping the version number 3 times in About reveals/restores Enhanced Mode.
     @Published var enhancedFeaturesEnabled: Bool {
@@ -1282,65 +1276,6 @@ final class SettingsManager: ObservableObject {
         lyricShareCustomSignature.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Enables official embedded Folia 19-mode immersive dynamic lyrics (defaults OFF to save battery/GPU).
-    @Published var foliaKineticLyricsEnabled: Bool {
-        didSet {
-            RunLog.setting("Folia 沉浸式动态歌词", oldValue, foliaKineticLyricsEnabled)
-            UserDefaults.standard.set(foliaKineticLyricsEnabled, forKey: Keys.foliaKineticLyricsEnabled)
-        }
-    }
-
-    /// Selected Folia visualizer mode raw identifier (all 19 official folia-major modes).
-    @Published var foliaStageModeRaw: String {
-        didSet {
-            UserDefaults.standard.set(foliaStageModeRaw, forKey: Keys.foliaStageMode)
-        }
-    }
-
-    /// Selected Folia stage background mode raw identifier (latent / transparent / common / monet / nomand / sora).
-    @Published var foliaBackgroundModeRaw: String {
-        didSet {
-            UserDefaults.standard.set(foliaBackgroundModeRaw, forKey: Keys.foliaBackgroundMode)
-        }
-    }
-
-    nonisolated static let foliaImmersiveAutoHideRange = 3...120
-    nonisolated static let foliaImmersiveAutoHideOptions = [5, 10, 15, 20, 30, 45, 60]
-
-    nonisolated static func normalizedFoliaImmersiveAutoHideSeconds(_ value: Int) -> Int {
-        min(max(value, foliaImmersiveAutoHideRange.lowerBound), foliaImmersiveAutoHideRange.upperBound)
-    }
-
-    /// Seconds before woken HUD controls auto-hide again in Folia full-screen immersive mode (default 15s).
-    @Published var foliaImmersiveAutoHideSeconds: Int {
-        didSet {
-            let clamped = Self.normalizedFoliaImmersiveAutoHideSeconds(foliaImmersiveAutoHideSeconds)
-            if clamped != foliaImmersiveAutoHideSeconds {
-                foliaImmersiveAutoHideSeconds = clamped
-                return
-            }
-            RunLog.setting("全屏沉浸自动隐藏秒数", oldValue, foliaImmersiveAutoHideSeconds)
-            UserDefaults.standard.set(foliaImmersiveAutoHideSeconds, forKey: Keys.foliaImmersiveAutoHideSeconds)
-        }
-    }
-
-    /// Automatically projects pure full-screen 16:9 Folia dynamic lyrics onto any connected
-    /// Apple TV / AirPlay Screen Mirroring / HDMI external display while keeping iPhone free.
-    @Published var foliaExternalDisplayEnabled: Bool {
-        didSet {
-            RunLog.setting("外接大屏独立全屏 Folia 歌词", oldValue, foliaExternalDisplayEnabled)
-            UserDefaults.standard.set(foliaExternalDisplayEnabled, forKey: Keys.foliaExternalDisplayEnabled)
-        }
-    }
-
-    /// Prompts on iPhone when Apple CarPlay connects to optionally turn on full-screen Folia dynamic lyrics.
-    @Published var carPlayDynamicLyricsPromptEnabled: Bool {
-        didSet {
-            RunLog.setting("连接 CarPlay 提醒开启动态歌词", oldValue, carPlayDynamicLyricsPromptEnabled)
-            UserDefaults.standard.set(carPlayDynamicLyricsPromptEnabled, forKey: Keys.carPlayDynamicLyricsPromptEnabled)
-        }
-    }
-
     /// When enabled, clicking the heart/star button directly likes/unlikes the song on its
     /// own source platform (e.g. NetEase song → NetEase Liked, QQ song → QQ Liked).
     @Published var directLikeToTrackPlatform: Bool {
@@ -1376,7 +1311,7 @@ final class SettingsManager: ObservableObject {
         RunLog.info(.settings, "已恢复播放功能栏默认布局")
     }
 
-    /// Lightweight Eco / Power Saver Mode: disables motion covers, Folia 3D lyrics,
+    /// Lightweight Eco / Power Saver Mode: disables motion covers,
     /// spectrum FFT, background queue prefetch, screen keep-awake, and bypasses live audio DSP.
     @Published var lowPowerMode: Bool {
         didSet {
@@ -1704,13 +1639,6 @@ final class SettingsManager: ObservableObject {
         let storedShareSig = defaults.string(forKey: Keys.lyricShareCustomSignature)
         lyricShareCustomSignature = storedShareSig ?? AppAboutInfo.customAccountHandle
         defaults.set(true, forKey: Keys.lyricShareShowBrandBadge)
-        foliaKineticLyricsEnabled = defaults.object(forKey: Keys.foliaKineticLyricsEnabled) as? Bool ?? false
-        foliaStageModeRaw = defaults.string(forKey: Keys.foliaStageMode) ?? "diorama"
-        foliaBackgroundModeRaw = defaults.string(forKey: Keys.foliaBackgroundMode) ?? "latent"
-        let storedImmersiveHide = defaults.object(forKey: Keys.foliaImmersiveAutoHideSeconds) as? Int ?? 15
-        foliaImmersiveAutoHideSeconds = Self.normalizedFoliaImmersiveAutoHideSeconds(storedImmersiveHide)
-        foliaExternalDisplayEnabled = defaults.object(forKey: Keys.foliaExternalDisplayEnabled) as? Bool ?? true
-        carPlayDynamicLyricsPromptEnabled = defaults.object(forKey: Keys.carPlayDynamicLyricsPromptEnabled) as? Bool ?? true
         directLikeToTrackPlatform = defaults.object(forKey: Keys.directLikeToTrackPlatform) as? Bool ?? true
         lowPowerMode = defaults.object(forKey: Keys.lowPowerMode) as? Bool ?? false
         collapsedLibraryProviders = Set(defaults.stringArray(forKey: Keys.collapsedLibraryProviders) ?? [])
@@ -1827,7 +1755,6 @@ enum HeadphoneAutoResumePolicy {
 /// Users can add, remove, and drag-reorder any combination in Settings.
 enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable {
     case chorus
-    case folia
     case driving
     case comments
     case queue
@@ -1835,7 +1762,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
     case audioStudio
     case sleepTimer
     case similarSongs
-    case lyricShare
     case download
     case addToPlaylist
 
@@ -1843,13 +1769,12 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
 
     /// Familiar default toolbar matching Coda Studio out of the box.
     static let defaultItems: [PlayerActionBarItem] = [
-        .chorus, .folia, .driving, .comments, .queue, .lyrics,
+        .chorus, .driving, .comments, .queue, .lyrics,
     ]
 
     var title: String {
         switch self {
         case .chorus: return "高潮直达 / 速听"
-        case .folia: return "Folia 动态歌词"
         case .driving: return "车载驾驶模式"
         case .comments: return "歌曲评论"
         case .queue: return "待播清单 / 历史"
@@ -1857,7 +1782,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .audioStudio: return "专业音效 / EQ"
         case .sleepTimer: return "睡眠定时"
         case .similarSongs: return "相似歌曲"
-        case .lyricShare: return "歌词分享卡片"
         case .download: return "一键下载"
         case .addToPlaylist: return "收藏到歌单"
         }
@@ -1866,7 +1790,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
     var subtitle: String {
         switch self {
         case .chorus: return "短按跳高潮，长按/右键开启高潮速听连播"
-        case .folia: return "一键开启或关闭 19 套离线动态歌词舞台"
         case .driving: return "大字大按钮防误触驾驶模式"
         case .comments: return "查看当前歌曲热门评论"
         case .queue: return "查看待播队列、定位歌曲与播放历史"
@@ -1874,7 +1797,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .audioStudio: return "一键打开 39 套音效预设、10 段 EQ"
         case .sleepTimer: return "快捷设置倒计时或本曲播完停止"
         case .similarSongs: return "发现同风格曲目，试听不打断歌词页"
-        case .lyricShare: return "将当前歌词渲染为 Folia 视觉分享长图"
         case .download: return "一键缓存离线播放（已下载绿色高亮）"
         case .addToPlaylist: return "快速将当前歌曲收入个人歌单"
         }
@@ -1883,7 +1805,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
     var systemImage: String {
         switch self {
         case .chorus: return "flame.fill"
-        case .folia: return "sparkles.tv"
         case .driving: return "car.fill"
         case .comments: return "text.bubble"
         case .queue: return "list.bullet"
@@ -1891,7 +1812,6 @@ enum PlayerActionBarItem: String, CaseIterable, Identifiable, Codable, Sendable 
         case .audioStudio: return "slider.horizontal.3"
         case .sleepTimer: return "moon.zzz.fill"
         case .similarSongs: return "sparkles"
-        case .lyricShare: return "square.and.arrow.up"
         case .download: return "arrow.down.circle"
         case .addToPlaylist: return "text.badge.plus"
         }
