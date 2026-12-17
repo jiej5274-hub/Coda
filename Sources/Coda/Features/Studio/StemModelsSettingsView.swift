@@ -340,15 +340,6 @@ struct PlaybackConvenienceSettingsSection: View {
             }
             .tint(Theme.accent)
 
-            Toggle(isOn: $settings.carPlayDynamicLyricsPromptEnabled) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("连接 CarPlay 时提醒手机开启动态歌词")
-                    Text("连接 Apple CarPlay 时在手机端弹出快捷提示，一键开启全屏 Folia 动态歌词舞台")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .tint(Theme.accent)
             #endif
 
             Toggle(isOn: $settings.enforceBluetoothCarControl) {
