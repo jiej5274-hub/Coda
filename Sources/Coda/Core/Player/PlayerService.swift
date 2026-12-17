@@ -2295,7 +2295,6 @@ final class PlayerService: ObservableObject {
 
         let localURL = localLease?.url
         ChorusLocatorService.shared.onTrackWillStart(track: track)
-        Task { await AccompanimentCoordinator.shared.handleTrackChanged(track) }
         NowPlayingManager.shared.updateMetadata(for: track, duration: track.duration)
         persistState()
 
@@ -3000,16 +2999,6 @@ final class PlayerService: ObservableObject {
                 return
             }
         }
-        if !userInitiated,
-           let binding = AccompanimentCoordinator.shared.lyricsBinding(for: track.id),
-           let boundLyrics = binding.parsedLyrics, !boundLyrics.isEmpty {
-            lyrics = boundLyrics
-            let source = LyricsSource.saved(for: track.id)
-            lyricsSource = source
-            resolvedLyricsSource = binding.resolvedSource ?? source
-            updateLyricsCursor(at: livePlaybackTime)
-            return
-        }
         if let pending = lyricsLoad, pending.trackID == track.id, pending.generation == generation {
             await pending.task.value
             return
@@ -3023,7 +3012,7 @@ final class PlayerService: ObservableObject {
         let source = LyricsSource.saved(for: track.id)
         if lyrics == nil { lyricsSource = source }
         lyricsSourceLoading = true
-        let lookupTrack = (!userInitiated ? AccompanimentCoordinator.shared.lyricsBinding(for: track.id)?.originalTrack : nil) ?? track
+        let lookupTrack = track
         let task = Task { await fetchLyrics(for: lookupTrack, generation: generation, source: source, requestID: requestID, userInitiated: userInitiated) }
         lyricsLoad = (track.id, generation, requestID, task)
         await task.value
