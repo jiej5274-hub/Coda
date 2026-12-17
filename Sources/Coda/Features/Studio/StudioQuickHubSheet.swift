@@ -119,7 +119,6 @@ struct StudioQuickHubSheet: View {
 
     private enum ModalDestination: String, Identifiable {
         case effects
-        case tuning
         case accompaniment
         case karaoke
         case recognition
@@ -281,9 +280,6 @@ struct StudioQuickHubSheet: View {
                         quickTile("专业音效", subtitle: studio.fxEnabled ? "已开启" : "原声直通", icon: "slider.vertical.3", tint: Theme.accent) {
                             activeModal = .effects
                         }
-                        quickTile("升降调 / 调音", subtitle: studio.tuning.pitchSummary, icon: "tuningfork", tint: .orange) {
-                            activeModal = .tuning
-                        }
                         quickTile("音源优选", subtitle: (settings.usesCellularQuality ? settings.cellularPlaybackQuality : settings.wifiPlaybackQuality).title, icon: "waveform.badge.plus", tint: .purple) {
                             if let track = player.currentTrack {
                                 dismiss()
@@ -376,9 +372,7 @@ struct StudioQuickHubSheet: View {
         .sheet(item: $activeModal) { dest in
             switch dest {
             case .effects:
-                AudioStudioSheet(initialTab: .effects).environmentObject(player)
-            case .tuning:
-                AudioStudioSheet(initialTab: .tuning).environmentObject(player)
+                AudioStudioSheet().environmentObject(player)
             case .accompaniment:
                 AudioStudioSheet(initialTab: .accompaniment).environmentObject(player)
             case .karaoke:
